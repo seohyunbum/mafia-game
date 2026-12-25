@@ -11,7 +11,7 @@
     "name": "rolldown-runtime"
   },
   "app/MafiaGame.tsx": {
-    "file": "assets/MafiaGame-6gpzpxFq.js",
+    "file": "assets/MafiaGame-CQXaoAt9.js",
     "name": "MafiaGame",
     "src": "app/MafiaGame.tsx",
     "isDynamicEntry": true,
@@ -34,7 +34,7 @@
     ]
   },
   "node_modules/vinext/dist/shims/layout-segment-context.js": {
-    "file": "assets/layout-segment-context-D8BtA6s8.js",
+    "file": "assets/layout-segment-context-CwkSQBgh.js",
     "name": "layout-segment-context",
     "src": "node_modules/vinext/dist/shims/layout-segment-context.js",
     "isDynamicEntry": true,
@@ -45,7 +45,7 @@
     ]
   },
   "virtual:vinext-app-browser-entry": {
-    "file": "assets/index-CCQh6RUP.js",
+    "file": "assets/index-DoxprUUj.js",
     "name": "index",
     "src": "virtual:vinext-app-browser-entry",
     "isEntry": true,
