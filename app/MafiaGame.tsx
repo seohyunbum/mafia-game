@@ -16,162 +16,26 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 
 import { getRules } from "@/lib/rules/browserRules";
-import type { Faction, RoleId } from "@/lib/rules/types";
+import type { Faction } from "@/lib/rules/types";
 import { aiFiller, aiInterlude } from "@/lib/ai/brain";
 import { advanceUntilInput, createSession, submit } from "@/lib/flow/session";
 import type { FlowAction, Requirement, Session } from "@/lib/flow/types";
 import { displayNameIn, toViewModel, type SeatView, type ViewModel } from "@/lib/flow/viewModel";
 import { normalizeRoomCode } from "@/lib/online/protocol";
 import { hostDuoRoom, joinDuoRoom, type DuoController, type DuoSnapshot } from "./duoSession";
+import {
+  FACTION_NAME,
+  PHASE_COPY,
+  pickLimit,
+  REQUIREMENT_COPY,
+  ROLE_COPY,
+  selectableIds,
+  singleTargetAction,
+  TARGETING,
+  type RoleCopy,
+} from "./gameCopy";
 import { Landing, type LandingDialog, type OnlineStatus } from "./Landing";
-
-// ─────────────────────────────────────────────────────────────────────────────
-// 표시 문구
-// ─────────────────────────────────────────────────────────────────────────────
-
-interface RoleCopy {
-  name: string;
-  factionName: string;
-  symbol: string;
-  description: string;
-  ability: string;
-}
-
-const ROLE_COPY: Record<RoleId, RoleCopy> = {
-  citizen: {
-    name: "시민",
-    factionName: "시민 진영",
-    symbol: "C",
-    description: "능력은 없습니다. 대신 낮의 두 표가 당신의 무기입니다.",
-    ability: "밤에는 방에서 복도 소리를 듣습니다. 낮에는 지목과 생사 투표에 모두 참여합니다.",
-  },
-  police: {
-    name: "경찰",
-    factionName: "시민 진영",
-    symbol: "P",
-    description: "밤마다 한 사람의 정체를 확인해 원탁의 판단을 이끄세요.",
-    ability: "밤에 한 명을 검사합니다. 결과는 누가 검사했는지 숨긴 채 모두에게 공개됩니다.",
-  },
-  doctor: {
-    name: "의사",
-    factionName: "시민 진영",
-    symbol: "D",
-    description: "누가 노려질지 읽어내면 밤을 통째로 무효로 만들 수 있습니다.",
-    ability: "밤에 한 명을 지켜 그 밤의 살해와 폭발 피해를 막습니다. 자신도 지킬 수 있습니다.",
-  },
-  mafia: {
-    name: "마피아",
-    factionName: "마피아 진영",
-    symbol: "M",
-    description: "밤에 한 명을 지우고, 아침에는 남의 얼굴을 뒤집어쓰세요.",
-    ability: "밤에 한 명을 즉사시킵니다. 아침에 변신하면 처형 표가 흉내낸 시민에게 흘러갑니다.",
-  },
-  bomber: {
-    name: "폭탄마",
-    factionName: "마피아 진영",
-    symbol: "B",
-    description: "조용히 죽이는 대신 터집니다. 정보를 내주고 판을 압박하세요.",
-    ability:
-      "후보 3명을 고르고 그중 1명을 찍습니다. 찍힌 사람은 즉사, 나머지는 상처를 입습니다. 게임당 2회.",
-  },
-  sniper: {
-    name: "스나이퍼",
-    factionName: "마피아 진영",
-    symbol: "S",
-    description: "페이즈에 묶이지 않는 단 한 발. 판을 끊을 순간을 고르세요.",
-    ability: "밤이든 낮이든, 변론 중에도 쏠 수 있습니다. 게임당 1발이며 의사 보호를 무시합니다.",
-  },
-  cultleader: {
-    name: "교주",
-    factionName: "교주 진영",
-    symbol: "L",
-    description: "죽이지 않고 갈아치웁니다. 두 명만 남기면 당신의 승리입니다.",
-    ability: "짝수 밤마다 한 명을 사제로 전향시킵니다. 사제는 원래 역할을 유지한 채 편이 바뀝니다.",
-  },
-};
-
-const PHASE_COPY: Record<
-  string,
-  { title: string; kicker: string; description: string; icon: string }
-> = {
-  night: {
-    title: "깊은 밤",
-    kicker: "사회자가 직업을 부릅니다",
-    description: "호출을 받은 직업만 방에서 나와 능력을 씁니다.",
-    icon: "N",
-  },
-  dawn: {
-    title: "새벽",
-    kicker: "사건 공개",
-    description: "지난밤에 벌어진 일이 공개됩니다.",
-    icon: "D",
-  },
-  morning: {
-    title: "아침",
-    kicker: "가면의 시간",
-    description: "마피아가 시민의 얼굴을 뒤집어쓸 수 있습니다.",
-    icon: "M",
-  },
-  day: {
-    title: "낮 토론과 지목",
-    kicker: "진실과 거짓",
-    description: "의심을 말하고, 법정에 세울 한 명을 지목하세요.",
-    icon: "T",
-  },
-  trial: {
-    title: "재판",
-    kicker: "변론과 생사",
-    description: "피고의 변론을 듣고 살릴지 죽일지 정합니다.",
-    icon: "V",
-  },
-  dusk: {
-    title: "해질녘",
-    kicker: "하루가 닫힙니다",
-    description: "변신이 풀리고 다음 밤으로 넘어갑니다.",
-    icon: "S",
-  },
-  ended: {
-    title: "게임 종료",
-    kicker: "최종 결과",
-    description: "도시의 운명이 결정되었습니다.",
-    icon: "E",
-  },
-};
-
-const FACTION_NAME: Record<Faction, string> = {
-  citizen: "시민 진영",
-  mafia: "마피아 진영",
-  cult: "교주 진영",
-};
-
-const REQUIREMENT_COPY: Record<Requirement["kind"], { title: string; hint: string; verb: string }> = {
-  "night-kill": { title: "밤 살해", hint: "죽일 한 명을 고르세요. 즉사입니다.", verb: "이 사람을 죽인다" },
-  "night-bomb": {
-    title: "폭발",
-    hint: "후보를 고른 뒤, 그중 터뜨릴 한 명을 찍으세요. 나머지 후보는 상처를 입습니다.",
-    verb: "이 사람을 찍는다",
-  },
-  investigate: { title: "검사", hint: "정체를 확인할 한 명을 고르세요.", verb: "이 사람을 검사한다" },
-  protect: { title: "보호", hint: "그 밤의 피해를 막아 줄 한 명을 고르세요.", verb: "이 사람을 지킨다" },
-  convert: { title: "포교", hint: "사제로 전향시킬 한 명을 고르세요.", verb: "이 사람을 포교한다" },
-  listen: {
-    title: "복도 소리 듣기",
-    hint: "능력은 없습니다. 방문에 귀를 대고 오늘 밤 몇 개의 직업이 불렸는지 셉니다.",
-    verb: "귀를 기울인다",
-  },
-  disguise: { title: "변신", hint: "오늘 아침 남의 얼굴을 뒤집어쓸지 정하세요.", verb: "변신한다" },
-  nominate: { title: "지목 투표", hint: "법정에 세울 한 명을 고르세요.", verb: "이 사람을 지목한다" },
-  verdict: { title: "생사 투표", hint: "피고를 죽일지 살릴지 정하세요.", verb: "" },
-};
-
-const TARGETING: readonly Requirement["kind"][] = [
-  "night-kill",
-  "night-bomb",
-  "investigate",
-  "protect",
-  "convert",
-  "nominate",
-];
+import { PhoneTable, usePhoneLayout } from "./PhoneTable";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 화면
@@ -194,6 +58,9 @@ export default function MafiaGame() {
   const [tab, setTab] = useState<"talk" | "events">("talk");
   const [error, setError] = useState<string | null>(null);
   const [snipeMode, setSnipeMode] = useState(false);
+  const isPhone = usePhoneLayout();
+  /** 휴대폰에서 결과 창을 닫고 끝난 판을 둘러보는 중인가 */
+  const [reviewing, setReviewing] = useState(false);
 
   /**
    * 초대 링크로 들어왔으면 참가 화면을 코드가 채워진 채로 연다.
@@ -242,6 +109,7 @@ export default function MafiaGame() {
     setPicked([]);
     setTalk("");
     setSnipeMode(false);
+    setReviewing(false);
     setError(null);
   }, []);
 
@@ -383,6 +251,54 @@ export default function MafiaGame() {
 
   const shownError = error ?? duoError;
 
+  /**
+   * 좌석을 눌렀다. 이미 고른 사람이면 빼고, 정해진 수를 넘으면 **먼저 고른 사람부터** 뺀다.
+   * 예전에는 다른 사람을 누르면 둘 다 골라져서 제출 버튼이 잠겼다.
+   */
+  const pickSeat = (id: string) =>
+    setPicked((current) =>
+      current.includes(id)
+        ? current.filter((x) => x !== id)
+        : [...current, id].slice(-pickLimit(view, snipeMode)),
+    );
+
+  const resultDialog =
+    view.winner !== null || view.phase === "ended" ? (
+      <WinnerDialog
+        winner={view.winner}
+        myFaction={view.self.faction}
+        canRestart={view.mode === "solo"}
+        onRestart={() => startSolo(playerName || "방장")}
+        onExit={exitGame}
+        onReview={isPhone ? () => setReviewing(true) : null}
+        diedEarly={isPhone && !view.self.alive}
+      />
+    ) : null;
+
+  if (isPhone) {
+    return (
+      <div className="app-shell">
+        <PhoneTable
+          view={view}
+          picked={picked}
+          onPick={pickSeat}
+          setPicked={setPicked}
+          talk={talk}
+          setTalk={setTalk}
+          snipeMode={snipeMode}
+          setSnipeMode={setSnipeMode}
+          onAct={act}
+          onStep={step}
+          onShowResult={() => setReviewing(false)}
+          onExit={exitGame}
+          error={shownError}
+          roomCode={duoSnap?.roomCode ?? null}
+        />
+        {reviewing ? null : resultDialog}
+      </div>
+    );
+  }
+
   return (
     <div className="app-shell">
       <div className="game">
@@ -461,11 +377,7 @@ export default function MafiaGame() {
               seats={view.seats}
               picked={picked}
               selectableIds={selectableIds(view, snipeMode)}
-              onPick={(id) =>
-                setPicked((current) =>
-                  current.includes(id) ? current.filter((x) => x !== id) : [...current, id],
-                )
-              }
+              onPick={pickSeat}
             />
 
             <ActionPanel
@@ -530,15 +442,7 @@ export default function MafiaGame() {
         </div>
       </div>
 
-      {view.winner !== null || view.phase === "ended" ? (
-        <WinnerDialog
-          winner={view.winner}
-          myFaction={view.self.faction}
-          canRestart={view.mode === "solo"}
-          onRestart={() => startSolo(playerName || "방장")}
-          onExit={exitGame}
-        />
-      ) : null}
+      {resultDialog}
     </div>
   );
 }
@@ -561,14 +465,6 @@ function mapStatus(status: DuoSnapshot["status"]): OnlineStatus {
     default:
       return "idle";
   }
-}
-
-/** 지금 누를 수 있는 좌석. 규칙이 정한 합법 대상만 통과시킨다. */
-function selectableIds(view: ViewModel, snipeMode: boolean): readonly string[] {
-  if (snipeMode) return view.snipeTargetIds;
-  const targeting = view.myRequirements.find((r) => TARGETING.includes(r.kind));
-  if (!targeting) return [];
-  return view.legalTargetIds[targeting.kind] ?? [];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -861,28 +757,11 @@ function TargetSubmit({
   const me = view.viewerId;
   const pool = view.legalTargetIds[requirement.kind] ?? [];
   const isBomb = requirement.kind === "night-bomb";
-  const needed = isBomb ? Math.min(3, pool.length) : 1;
+  const needed = pickLimit(view, false);
 
   if (pool.length === 0) {
     return <p className="action-hint">고를 수 있는 대상이 없습니다. 그대로 넘기세요.</p>;
   }
-
-  const single = (targetId: string): FlowAction | null => {
-    switch (requirement.kind) {
-      case "night-kill":
-        return { type: "night-kill", actorId: me, targetId };
-      case "investigate":
-        return { type: "investigate", actorId: me, targetId };
-      case "protect":
-        return { type: "protect", actorId: me, targetId };
-      case "convert":
-        return { type: "convert", actorId: me, targetId };
-      case "nominate":
-        return { type: "nominate", actorId: me, targetId };
-      default:
-        return null;
-    }
-  };
 
   return (
     <>
@@ -924,7 +803,7 @@ function TargetSubmit({
           onClick={() => {
             const target = picked[0];
             if (!target) return;
-            const action = single(target);
+            const action = singleTargetAction(requirement.kind, me, target);
             if (action) onAct(action);
           }}
         >
@@ -973,12 +852,18 @@ function WinnerDialog({
   canRestart,
   onRestart,
   onExit,
+  onReview,
+  diedEarly,
 }: {
   winner: Faction | null;
   myFaction: Faction;
   canRestart: boolean;
   onRestart: () => void;
   onExit: () => void;
+  /** 결과 창을 잠깐 닫고 판을 둘러본다. null 이면 그 버튼이 없다 */
+  onReview: (() => void) | null;
+  /** 사람이 먼저 죽어 나머지가 한꺼번에 지나갔다 — 왜 갑자기 끝났는지 말해 준다 */
+  diedEarly: boolean;
 }) {
   return (
     <div className="overlay">
@@ -994,10 +879,18 @@ function WinnerDialog({
               ? "당신의 진영이 승리했습니다."
               : "당신의 진영은 패배했습니다."}
         </p>
+        {diedEarly ? (
+          <p className="action-hint">당신이 먼저 죽어서 나머지는 빠르게 지나갔습니다.</p>
+        ) : null}
         <div className="modal-actions">
           {canRestart ? (
             <button type="button" className="primary-button" onClick={onRestart}>
               다시 하기
+            </button>
+          ) : null}
+          {onReview ? (
+            <button type="button" className="secondary-button" onClick={onReview}>
+              무슨 일이 있었는지 보기
             </button>
           ) : null}
           <button type="button" className="quiet-button" onClick={onExit}>

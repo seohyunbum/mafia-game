@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import "./globals.css";
+import "./phone.css";
 
 /**
  * 배포본의 정본 주소. 표준 실행 경로가 이 URL 이다 (README §실행 표면).

@@ -1,0 +1,741 @@
+/* 휴대폰 화면.
+ *
+ * 위쪽 절반은 표지·창(모든 화면이 함께 쓰는 요소)이라 아래 조건 안에서만 바꾼다.
+ * 아래쪽 `.phone-*` 는 PhoneTable 이 휴대폰에서만 그리는 요소다.
+ * 조건 값은 PhoneTable.tsx 의 PHONE_QUERY 와 같아야 한다.
+ */
+
+@media (max-width: 620px), (max-width: 960px) and (max-height: 480px) {
+  /* ── 표지: 시작 버튼 세 개가 첫눈에 보여야 한다 ── */
+  .landing {
+    grid-template-rows: auto auto auto;
+    align-content: space-between;
+  }
+
+  .landing-header {
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+  }
+
+  .landing-header .brand-mark {
+    width: 2.1rem;
+    height: 2.1rem;
+    font-size: 0.85rem;
+  }
+
+  .landing-main {
+    align-items: start;
+    gap: 1.6rem;
+    padding-top: 1.15rem;
+    padding-bottom: 1.5rem;
+  }
+
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .hero-title {
+    margin: 0.7rem 0 0.9rem;
+    font-size: clamp(2.7rem, 14vw, 3.8rem);
+    line-height: 0.95;
+  }
+
+  .hero-lede {
+    margin-bottom: 1.1rem;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+
+  .landing-actions {
+    order: 1;
+    gap: 0.6rem;
+    width: min(100%, 21rem);
+    margin: 0 auto;
+    justify-content: stretch;
+  }
+
+  .rule-strip {
+    order: 2;
+    margin: 1.3rem 0 0;
+  }
+
+  /* ── 창 ── */
+  .overlay {
+    padding: 0.75rem;
+  }
+
+  .modal {
+    padding: 1.15rem 1.1rem 1.2rem;
+    word-break: keep-all;
+  }
+
+  .modal-header {
+    margin-bottom: 0.9rem;
+  }
+
+  .modal h2 {
+    font-size: 1.7rem;
+  }
+
+  .modal-actions {
+    justify-content: stretch;
+  }
+
+  .modal-actions .primary-button {
+    order: -1;
+  }
+
+  .modal .close-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .modal .field + .action-hint {
+    margin-top: 0.8rem;
+  }
+
+  .modal .action-hint {
+    font-size: 0.875rem;
+  }
+
+  /* 16px 보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
+  .text-input {
+    font-size: 1rem;
+  }
+
+  .modal .log-list {
+    max-height: none;
+  }
+
+  .modal .log-entry {
+    font-size: 0.82rem;
+  }
+
+  /* ── 역할 공개: 진영과 직업을 다른 줄에 ── */
+  .role-reveal-seal {
+    width: 5rem;
+    margin-bottom: 0.7rem;
+    font-size: 1.7rem;
+  }
+
+  .role-reveal .faction-label {
+    display: block;
+    margin: 0;
+    font-size: 0.85rem;
+  }
+
+  .role-reveal > strong {
+    display: block;
+    margin: 0.1rem 0 0.7rem;
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 1.25;
+  }
+
+  .role-reveal .role-teaser {
+    display: block;
+    margin: 0 0 0.6rem;
+  }
+
+  .role-reveal .role-teaser + p {
+    margin: 0;
+    color: var(--ivory-muted);
+  }
+
+  .winner-word {
+    font-size: clamp(2.6rem, 13vw, 3.6rem);
+    line-height: 1.15;
+  }
+}
+
+/* 옆으로 눕힌 휴대폰의 표지 */
+@media (min-width: 540px) and (max-width: 960px) and (max-height: 480px) {
+  .hero-copy .eyebrow {
+    display: none;
+  }
+
+  .hero-title {
+    margin-top: 0;
+    font-size: 2.3rem;
+  }
+
+  .hero-title span {
+    display: inline;
+    margin-left: 0.3em;
+  }
+
+  .landing-actions {
+    display: flex;
+    width: auto;
+    flex-wrap: nowrap;
+  }
+
+  .landing-actions button {
+    width: auto;
+  }
+
+  .role-reveal-seal {
+    display: none;
+  }
+
+  .modal-actions {
+    justify-content: center;
+  }
+}
+
+/* ── 게임 화면 ───────────────────────────────────────────────────────────── */
+
+.phone-table {
+  position: fixed;
+  z-index: 2;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  overscroll-behavior: none;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  font-size: 15px;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+
+.phone-table button {
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* 손가락으로 누른 버튼에는 마우스를 올린 모양이 남는다 — 그 모양을 끈다 */
+.phone-table button:hover:not(:disabled) {
+  transform: none;
+}
+
+.phone-table p,
+.phone-table ul,
+.phone-table h3 {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 머리줄 */
+.phone-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: #0a0909;
+}
+
+.phone-phase {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.phone-phase strong {
+  overflow: hidden;
+  font-size: 1rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-alive {
+  color: var(--ivory-muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.phone-exit {
+  min-width: 3.4rem;
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--ivory-muted);
+  font-size: 0.82rem;
+}
+
+/* 가운데: 역할 한 줄 + 좌석 + 소식. 창(.phone-sheet)은 이 칸만 덮는다 */
+.phone-stage {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.4rem 0.5rem;
+}
+
+.phone-role {
+  display: flex;
+  min-height: 2.4rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--panel);
+  text-align: left;
+}
+
+.phone-role-label,
+.phone-role-more {
+  color: var(--ivory-muted);
+  font-size: 0.78rem;
+}
+
+.phone-role strong {
+  font-size: 1rem;
+}
+
+.phone-role-more {
+  margin-left: auto;
+}
+
+.phone-role-faction,
+.phone-role-name span {
+  color: #a8c0cb;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.phone-role-faction[data-faction="mafia"],
+.phone-role-name span[data-faction="mafia"] {
+  color: #ff8b9a;
+}
+
+.phone-role-faction[data-faction="cult"],
+.phone-role-name span[data-faction="cult"] {
+  color: var(--gold-bright);
+}
+
+/* 좌석 — 한 줄에 4칸, 세 줄 */
+.phone-seats {
+  display: grid;
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow-y: auto;
+  gap: 0.35rem;
+  grid-auto-rows: clamp(62px, 10.8vh, 98px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.phone-seat {
+  --avatar-accent: #76564b;
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.08rem;
+  padding: 0.2rem 0.15rem;
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--avatar-accent) 46%, transparent), transparent 78%),
+    var(--panel-raised);
+}
+
+.phone-seat:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+/* 고르는 중에는 고를 수 있는 사람만 밝다 */
+.phone-seats[data-choosing="true"] .phone-seat:not(:disabled) {
+  border-color: rgba(226, 196, 121, 0.62);
+}
+
+.phone-seats[data-choosing="true"] .phone-seat:disabled {
+  opacity: 0.42;
+}
+
+.phone-seat[data-dead="true"] {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.phone-seat[data-accused="true"] {
+  border-color: var(--crimson-bright);
+  box-shadow: inset 0 0 0 2px var(--crimson-bright);
+}
+
+.phone-seat[aria-pressed="true"] {
+  border-color: var(--gold-bright);
+  background: #5a1d2a;
+  box-shadow: inset 0 0 0 2px var(--gold-bright);
+}
+
+.phone-seat-face {
+  font-size: clamp(1.35rem, 3.7vh, 1.9rem);
+  line-height: 1.15;
+}
+
+.phone-seat-name {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 0.9rem;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-seat-tag {
+  color: var(--ivory-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.phone-seat-tag[data-tone="danger"] {
+  color: #ff8b9a;
+}
+
+.phone-seat-tag[data-tone="gold"] {
+  color: var(--gold-bright);
+}
+
+.phone-seat-hp {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.3rem;
+  color: #ef6478;
+  font-size: 0.68rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.phone-seat-me,
+.phone-seat-mark {
+  position: absolute;
+  top: 0.18rem;
+  right: 0.2rem;
+  display: grid;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: rgba(0, 0, 0, 0.45);
+  color: var(--gold-bright);
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.phone-seat-mark {
+  background: var(--gold-bright);
+  color: #1a1208;
+  font-size: 0.82rem;
+}
+
+/* 방금 있었던 일 */
+.phone-news {
+  display: flex;
+  min-height: 4.4rem;
+  flex: 1 0 4.4rem;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: rgba(19, 18, 18, 0.92);
+}
+
+.phone-news-head {
+  display: flex;
+  min-height: 2rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.7rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--gold);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.phone-news-more {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--ivory);
+}
+
+.phone-badge {
+  padding: 0.1rem 0.45rem;
+  border-radius: 1rem;
+  background: var(--crimson-bright);
+  color: #fff;
+  font-size: 0.74rem;
+}
+
+.phone-table .phone-news-list {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.35rem 0.7rem 0.5rem;
+  overscroll-behavior: contain;
+}
+
+.phone-news-list li {
+  padding: 0.12rem 0;
+  color: var(--ivory-muted);
+  font-size: 0.86rem;
+}
+
+.phone-news-list li b {
+  margin-right: 0.4rem;
+  color: var(--gold-bright);
+}
+
+.phone-news-list li.is-event {
+  color: var(--ivory);
+  font-weight: 700;
+}
+
+/* 지금 할 일 — 늘 맨 아래 */
+.phone-bar {
+  z-index: 3;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem max(0.6rem, env(safe-area-inset-bottom));
+  border-top: 2px solid var(--gold);
+  background: #17110f;
+}
+
+.phone-bar-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  color: var(--ivory-muted);
+  font-size: 0.76rem;
+}
+
+.phone-now {
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
+.phone-task strong,
+.phone-task span {
+  display: block;
+}
+
+.phone-task strong {
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
+.phone-task span {
+  color: var(--ivory-muted);
+  font-size: 0.84rem;
+}
+
+.phone-table .phone-main {
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 0.4rem 0.6rem;
+  font-size: 1.05rem;
+}
+
+.phone-table .phone-main:disabled {
+  border-color: var(--line);
+  background: #241d1b;
+  box-shadow: none;
+  color: var(--ivory-muted);
+  opacity: 1;
+}
+
+.phone-pair,
+.phone-extra {
+  display: grid;
+  gap: 0.45rem;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.phone-extra button {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.92rem;
+}
+
+.phone-table .phone-error {
+  padding: 0.45rem 0.65rem;
+  border: 1px solid rgba(224, 86, 99, 0.5);
+  border-radius: 0.3rem;
+  background: #3a151c;
+  color: #ffd9dc;
+  font-size: 0.86rem;
+}
+
+/* 창 — 역할 자세히, 기록 */
+.phone-sheet {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  background: #0d0c0c;
+}
+
+.phone-sheet-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.85rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.phone-sheet-head strong {
+  font-size: 1.05rem;
+}
+
+.phone-sheet-head button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+}
+
+.phone-table .phone-sheet-body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.7rem 0.85rem 1rem;
+  overscroll-behavior: contain;
+}
+
+.phone-role-details {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+}
+
+.phone-role-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.phone-role-name strong {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+}
+
+.phone-role-details h3 {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+  color: var(--gold);
+  font-size: 0.85rem;
+}
+
+.phone-role-details li + li {
+  margin-top: 0.3rem;
+}
+
+.phone-role-details li b {
+  display: inline-block;
+  min-width: 4rem;
+  color: var(--gold-bright);
+}
+
+.phone-tabs {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: 1fr 1fr;
+}
+
+.phone-tabs button {
+  min-height: 2.75rem;
+  border: 0;
+  border-bottom: 2px solid var(--line);
+  background: transparent;
+  color: var(--ivory-muted);
+  font-weight: 800;
+}
+
+.phone-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--crimson-bright);
+  background: rgba(156, 34, 51, 0.16);
+  color: var(--ivory);
+}
+
+.phone-talk {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 0.45rem;
+  padding: 0.6rem 0.65rem 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.phone-log li {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+}
+
+.phone-log li b {
+  overflow-wrap: anywhere;
+  color: var(--gold-bright);
+}
+
+/* 키 작은 휴대폰: 소식을 한 줄 더 보여 준다 */
+@media (max-width: 620px) and (max-height: 640px) {
+  .phone-role {
+    min-height: 2.2rem;
+  }
+
+  .phone-news-head {
+    min-height: 1.8rem;
+  }
+
+  .phone-bar {
+    gap: 0.35rem;
+    padding-top: 0.4rem;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  .phone-table .phone-main {
+    min-height: 3rem;
+  }
+}
+
+/* 옆으로 눕힌 휴대폰: 왼쪽은 원탁, 오른쪽은 지금 할 일 */
+@media (min-width: 540px) and (max-height: 480px) {
+  .phone-table {
+    grid-template-columns: minmax(0, 1fr) minmax(250px, 38%);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .phone-head {
+    grid-column: 1 / -1;
+  }
+
+  .phone-seats {
+    grid-auto-rows: clamp(62px, 22vh, 80px);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .phone-bar {
+    align-content: center;
+    overflow-y: auto;
+    border-top: 0;
+    border-left: 2px solid var(--gold);
+  }
+}
